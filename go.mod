@@ -1,4 +1,4 @@
-module pullwick
+module github.com/Chitresh-code/pullwick
 
 go 1.27.5
 

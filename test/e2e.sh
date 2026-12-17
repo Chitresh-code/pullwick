@@ -82,7 +82,7 @@ git -C "$T/c3" pull -q --ff-only   # desktop's copy (has owner-change already)
 (cd "$T/c3"; echo theirs >e; git add e; git commit -qm client-change; git push -q origin main)
 PULLWICK_HOME=$T/a "$BIN" serve >>"$T/a.log" 2>&1 & pids[0]=$!
 for _ in $(seq 50); do curl -sf "http://$A/_pullwick/health" >/dev/null && break; sleep 0.1; done
-pa sync >/dev/null
+pa sync >/dev/null 2>&1
 git -C "$T/c1" fetch -q
 git -C "$T/c1" branch -r | grep -q "conflict/desktop/main" && pass "diverged branch kept as conflict/desktop/main" || fail "divergence lost"
 
@@ -96,4 +96,8 @@ pb sync >/dev/null
 git -C "$T/c2" fetch -q 2>/dev/null && fail "revoked token still works on desktop" || pass "revoke replicated to other machine"
 
 log_out=$(pa log -n 100); grep -q git-receive-pack <<<"$log_out" && pass "audit log records pushes" || fail "audit log"
+pa sync >/dev/null 2>&1
+st_out=$(pa status); grep -q "running on $A" <<<"$st_out" && grep -q "desktop .*online" <<<"$st_out" && grep -q "acme/svc .*synced" <<<"$st_out" && pass "status shows agent, peer and repo sync" || { echo "$st_out"; fail "status"; }
+pa autoupdate off >/dev/null
+[ "$(pa autoupdate)" = "autoupdate off" ] && grep -q "Updates *off" <<<"$(pa status)" && pass "autoupdate can be turned off" || fail "autoupdate off"
 echo "all e2e checks passed"

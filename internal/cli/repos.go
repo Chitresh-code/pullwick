@@ -10,8 +10,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"pullwick/internal/gitx"
-	"pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/gitx"
+	"github.com/Chitresh-code/pullwick/internal/store"
 )
 
 func cmdShare(a *app, args []string) error {

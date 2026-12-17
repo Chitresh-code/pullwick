@@ -11,13 +11,15 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
-	"pullwick/internal/server"
-	"pullwick/internal/service"
-	"pullwick/internal/store"
-	"pullwick/internal/tunnel"
+	"github.com/Chitresh-code/pullwick/internal/server"
+	"github.com/Chitresh-code/pullwick/internal/service"
+	"github.com/Chitresh-code/pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/tunnel"
+	"github.com/Chitresh-code/pullwick/internal/update"
 )
 
 const syncEvery = 30 * time.Second
@@ -70,19 +72,38 @@ func cmdServe(a *app, args []string) error {
 	defer stop()
 
 	go a.sy.Run(ctx, syncEvery)
+	var restart atomic.Bool
+	go func() {
+		if a.autoUpdate(ctx) {
+			restart.Store(true)
+			stop()
+		}
+	}()
 	if !*noTunnel && a.st.Get(store.KeyTunnel) == "1" {
 		tunnel.Run(ctx, a.st)
 	}
 	hs := &http.Server{Addr: a.st.Get(store.KeyListen), Handler: srv, ReadHeaderTimeout: 15 * time.Second}
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-ctx.Done()
-		c, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		// In-flight clones and pushes get time to finish, also before an update restart.
+		c, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		hs.Shutdown(c)
 	}()
-	log.Printf("pullwick %s listening on %s (public https://%s)", a.st.Get(store.KeyMachine), hs.Addr, a.st.Get(store.KeyHost))
+	log.Printf("pullwick %s %s listening on %s (public https://%s)", version(), a.st.Get(store.KeyMachine), hs.Addr, a.st.Get(store.KeyHost))
 	if err := hs.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
+	}
+	<-stopped
+	if restart.Load() {
+		exe, err := executable()
+		if err != nil {
+			return err
+		}
+		a.st.Close() // the new process opens the database itself
+		return update.Restart(exe)
 	}
 	return nil
 }

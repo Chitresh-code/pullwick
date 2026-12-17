@@ -8,7 +8,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/store"
 )
 
 func cmdToken(a *app, args []string) error {

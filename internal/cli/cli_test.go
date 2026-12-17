@@ -36,3 +36,20 @@ func TestRunVersionNeedsNoStore(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSyncSummary(t *testing.T) {
+	now := time.Unix(1000, 0)
+	for _, c := range []struct {
+		at   int64
+		msg  string
+		want string
+	}{
+		{0, "", "not synced yet"},
+		{988, "", "synced 12s ago"},
+		{880, "peer desktop: timeout", "last sync 2m0s ago failed: peer desktop: timeout"},
+	} {
+		if got := syncSummary(c.at, c.msg, now); got != c.want {
+			t.Errorf("syncSummary(%d, %q) = %q, want %q", c.at, c.msg, got, c.want)
+		}
+	}
+}

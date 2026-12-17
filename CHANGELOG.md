@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
+### Added
+- One-line installers: `curl -fsSL .../releases/latest/download/install.sh | bash` (macOS, Linux)
+  and `irm .../releases/latest/download/install.ps1 | iex` (Windows), checksum verified.
+- Automatic updates: the agent checks for a new release every 6 hours, installs it and restarts
+  after in-flight requests finish. `pullwick autoupdate off` keeps the installed version.
+- `pullwick update [--check] [--version X.Y.Z]` installs the latest or a given release.
+- `pullwick status`: agent, tunnels, peers, update availability and last sync per repo.
+- Windows binaries (amd64, arm64), experimental.
+- `go install github.com/Chitresh-code/pullwick/cmd/pullwick@latest`; releases are indexed on
+  pkg.go.dev.
+- Release CI checks the published installers on Linux, macOS and Windows.
+
+### Changed
+- Go module path is now `github.com/Chitresh-code/pullwick`.
+
+### Fixed
+- Releases failed with HTTP 403 when creating the tag; the workflow now pushes the tag with git first.
 ## [1.1.0] - 2026-12-17
 
 ### Added

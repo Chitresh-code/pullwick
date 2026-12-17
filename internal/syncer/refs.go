@@ -7,8 +7,8 @@ import (
 	"log"
 	"strings"
 
-	"pullwick/internal/gitx"
-	"pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/gitx"
+	"github.com/Chitresh-code/pullwick/internal/store"
 )
 
 // ConflictPrefix names branches that hold a peer's diverged version: conflict/<peer>/<branch>.

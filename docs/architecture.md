@@ -53,7 +53,8 @@ flowchart LR
 ```mermaid
 flowchart TD
     main["cmd/pullwick<br/>entry point"] --> cli
-    cli["internal/cli<br/>commands and flags"] --> server & syncer & tunnel & service & store & gitx
+    cli["internal/cli<br/>commands and flags"] --> server & syncer & tunnel & service & store & gitx & update
+    update["internal/update<br/>self-update from releases"]
     server["internal/server<br/>HTTP: git smart-HTTP, peer state"] --> syncer & store
     syncer["internal/syncer<br/>repo sync, state replication"] --> gitx & store
     tunnel["internal/tunnel<br/>cloudflared setup and run"] --> store
@@ -72,6 +73,7 @@ flowchart TD
 | `internal/service` | Installs the agent as a login service. |
 | `internal/store` | The only package that touches SQLite. Validates names used in paths. |
 | `internal/gitx` | Runs `git` without prompts; passes credentials through env, never argv. |
+| `internal/update` | Finds the latest release, downloads and checksum-verifies the archive for this OS and CPU, swaps the binary by rename, restarts in place. |
 
 Rule: dependencies point down this table only. `store` and `gitx` import no other internal package.
 
@@ -220,9 +222,38 @@ flowchart LR
   are used in any path. This includes names received from peers.
 - Cloudflare terminates TLS, so Cloudflare can technically read the traffic.
 
+## Updates
+
+```mermaid
+sequenceDiagram
+    participant A as Agent (serve)
+    participant GH as GitHub Releases
+    loop 2 min after start, then every 6 h
+        A->>A: autoupdate setting off? skip
+        A->>GH: HEAD /releases/latest
+        GH-->>A: 302 /releases/tag/vX.Y.Z
+        alt newer than the running version
+            A->>GH: checksums.txt and pullwick_X.Y.Z_os_arch archive
+            A->>A: verify SHA-256, write pullwick.new, rename over pullwick
+            A->>A: stop accepting requests, wait for in-flight git requests (up to 2 min)
+            A->>A: exec the new binary with the same arguments (same PID)
+        end
+    end
+```
+
+- Only release builds update themselves (`Version` set at build time). Source and `go install`
+  builds report a version but never replace themselves.
+- `pullwick autoupdate off` stores `autoupdate=off` in `settings`; it is per device and not
+  replicated. Each device also records its last full sync per repo in `settings` (`sync:<ws>/<repo>`)
+  for `pullwick status`.
+- The checksum guards against corrupted downloads, not against a compromised release: it is
+  published alongside the archive. Signed releases would be the upgrade.
+- On Windows a running `.exe` can be renamed but not replaced, so the old one is kept as
+  `pullwick.exe.old` and the new version runs at the next start.
+
 ## Known limits
 
 - Cloudflare's free plan rejects request bodies over 100 MB, so a larger single push fails.
 - Repositories are unreachable while every device is offline.
-- There is no Windows service installer yet.
+- There is no Windows service installer yet, and the end-to-end test runs on macOS and Linux only.
 - Peer tokens are stored in plain text in the database rather than the OS keychain.

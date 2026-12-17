@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"pullwick/internal/gitx"
-	"pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/gitx"
+	"github.com/Chitresh-code/pullwick/internal/store"
 )
 
 // Syncer serializes work per repo so the background loop and request-time syncs never race.
@@ -99,7 +99,11 @@ func (s *Syncer) SyncRepo(ctx context.Context, r store.Repo, withPeers bool) err
 			}
 		}
 	}
-	return errors.Join(errs...)
+	err = errors.Join(errs...)
+	if withPeers {
+		s.logChange("record sync "+r.WS+"/"+r.Name, s.st.SetSyncResult(r.WS, r.Name, err))
+	}
+	return err
 }
 
 // Run syncs state and every repo, then waits `every`, until ctx ends.

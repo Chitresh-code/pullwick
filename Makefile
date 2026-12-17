@@ -1,6 +1,6 @@
 BIN := bin/pullwick
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -X pullwick/internal/cli.Version=$(VERSION)
+LDFLAGS := -X github.com/Chitresh-code/pullwick/internal/cli.Version=$(VERSION)
 
 .PHONY: build test e2e check install clean
 

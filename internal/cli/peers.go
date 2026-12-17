@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"pullwick/internal/store"
-	"pullwick/internal/syncer"
+	"github.com/Chitresh-code/pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/syncer"
 )
 
 func cmdPair(a *app, _ []string) error {

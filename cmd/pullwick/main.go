@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"pullwick/internal/cli"
+	"github.com/Chitresh-code/pullwick/internal/cli"
 )
 
 func main() {

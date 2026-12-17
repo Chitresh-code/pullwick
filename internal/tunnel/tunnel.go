@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/store"
 )
 
 // SharedName is the tunnel every machine runs as a replica.

@@ -40,18 +40,55 @@ jobs:
           V: ${{ steps.version.outputs.version }}
         run: |
           mkdir dist
-          for os in linux darwin; do
+          for os in linux darwin windows; do
             for arch in amd64 arm64; do
               name=pullwick_${V}_${os}_${arch}
-              GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X pullwick/internal/cli.Version=$V" -o "build/$name/pullwick" ./cmd/pullwick
-              cp README.md CHANGELOG.md "build/$name/"
-              tar -czf "dist/$name.tar.gz" -C build "$name"
+              exe=pullwick; [ $os = windows ] && exe=pullwick.exe
+              GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X github.com/Chitresh-code/pullwick/internal/cli.Version=$V" -o "build/$name/$exe" ./cmd/pullwick
+              cp README.md CHANGELOG.md LICENSE "build/$name/"
+              if [ $os = windows ]; then (cd build && zip -qr "../dist/$name.zip" "$name"); else tar -czf "dist/$name.tar.gz" -C build "$name"; fi
             done
           done
+          cp scripts/install.sh scripts/install.ps1 dist/
           (cd dist && sha256sum * > checksums.txt)
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.version.outputs.version }}
-        run: gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "v$V" --notes-file notes.md
+        # Push the tag with git first: creating it through the releases API was refused with HTTP 403.
+        run: |
+          git tag "v$V" "$GITHUB_SHA"
+          git push origin "refs/tags/v$V"
+          gh release create "v$V" dist/* --verify-tag --title "v$V" --notes-file notes.md
+
+      - name: Index on proxy.golang.org and pkg.go.dev
+        env:
+          V: ${{ steps.version.outputs.version }}
+        # The proxy fetches the new tag on first request; pkg.go.dev reads from the proxy's index.
+        run: cd "$(mktemp -d)" && GOPROXY=https://proxy.golang.org go list -m "github.com/Chitresh-code/pullwick@v$V" || echo "::warning::proxy request failed; pkg.go.dev will pick the version up later"
+
+  # Installs the just-published release with the one-line installers, as a user would.
+  verify-install:
+    needs: release
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Expected version
+        shell: bash
+        run: echo "V=$(grep -m1 -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' CHANGELOG.md | tr -d '#[] ')" >> "$GITHUB_ENV"
+      - name: install.sh
+        if: runner.os != 'Windows'
+        run: |
+          curl -fsSL https://github.com/Chitresh-code/pullwick/releases/latest/download/install.sh | bash
+          test "$("$HOME/.local/bin/pullwick" version)" = "pullwick $V"
+      - name: install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          irm https://github.com/Chitresh-code/pullwick/releases/latest/download/install.ps1 | iex
+          $got = & "$HOME\.local\bin\pullwick.exe" version
+          if ($got -ne "pullwick $env:V") { throw "got '$got', want 'pullwick $env:V'" }

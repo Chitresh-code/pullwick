@@ -19,6 +19,8 @@ internal/tunnel/     cloudflared setup and supervision
 internal/service/    launchd / systemd install
 internal/store/      the only package that touches SQLite
 internal/gitx/       git CLI helpers
+internal/update/     self-update from GitHub Releases
+scripts/             one-line installers (install.sh, install.ps1), attached to every release
 test/e2e.sh          end-to-end test: two agents and a client, no Cloudflare
 docs/                architecture and design docs
 ```

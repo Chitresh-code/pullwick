@@ -7,7 +7,7 @@ import (
 	"log"
 	"net/http"
 
-	"pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/store"
 )
 
 // State is what a machine shares with its peers at /_pullwick/state. Tokens carry hashes only.

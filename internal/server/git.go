@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/store"
 )
 
 const (

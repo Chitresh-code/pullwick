@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"os/exec"
 
-	"pullwick/internal/store"
-	"pullwick/internal/syncer"
+	"github.com/Chitresh-code/pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/syncer"
 )
 
 // HealthPath answers "ok <machine>" without auth.

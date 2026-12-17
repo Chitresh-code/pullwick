@@ -5,12 +5,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
 
-	"pullwick/internal/store"
-	"pullwick/internal/syncer"
+	"github.com/Chitresh-code/pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/syncer"
 )
 
 const usage = `pullwick - private git hosting from the machines you own
@@ -36,7 +37,11 @@ Devices:
   pullwick peer add NAME URL TOKEN
   pullwick peer ls | peer rm NAME
   pullwick sync                      sync now instead of waiting for the next tick
+  pullwick status                    agent, tunnel, peer and repo sync health
 
+Updates:
+  pullwick update [--check] [--version X.Y.Z]   install the latest (or a given) release
+  pullwick autoupdate on|off         the agent updates itself every 6 hours unless off
   pullwick version                   print the version
 `
 
@@ -49,22 +54,33 @@ type app struct {
 type command func(a *app, args []string) error
 
 var commands = map[string]command{
-	"setup":     cmdSetup,
-	"serve":     cmdServe,
-	"install":   cmdInstall,
-	"uninstall": cmdUninstall,
-	"share":     cmdShare,
-	"unshare":   cmdUnshare,
-	"ls":        cmdList,
-	"token":     cmdToken,
-	"log":       cmdLog,
-	"pair":      cmdPair,
-	"peer":      cmdPeer,
-	"sync":      cmdSync,
+	"setup":      cmdSetup,
+	"serve":      cmdServe,
+	"install":    cmdInstall,
+	"uninstall":  cmdUninstall,
+	"share":      cmdShare,
+	"unshare":    cmdUnshare,
+	"ls":         cmdList,
+	"token":      cmdToken,
+	"log":        cmdLog,
+	"pair":       cmdPair,
+	"peer":       cmdPeer,
+	"sync":       cmdSync,
+	"status":     cmdStatus,
+	"update":     cmdUpdate,
+	"autoupdate": cmdAutoUpdate,
 }
 
-// Version is set at build time with -ldflags "-X pullwick/internal/cli.Version=...".
+// Version is set at build time with -ldflags "-X github.com/Chitresh-code/pullwick/internal/cli.Version=...".
 var Version = "dev"
+
+// version falls back to the module version that `go install ...@vX.Y.Z` records.
+func version() string {
+	if bi, ok := debug.ReadBuildInfo(); ok && Version == "dev" && strings.HasPrefix(bi.Main.Version, "v") {
+		return strings.TrimPrefix(bi.Main.Version, "v")
+	}
+	return Version
+}
 
 // ErrUsage means the arguments were wrong; usage has already been printed.
 var ErrUsage = errors.New("usage")
@@ -79,7 +95,7 @@ func Run(args []string) error {
 		return nil
 	}
 	if args[0] == "version" || args[0] == "--version" {
-		fmt.Println("pullwick", Version)
+		fmt.Println("pullwick", version())
 		return nil
 	}
 	cmd, ok := commands[args[0]]

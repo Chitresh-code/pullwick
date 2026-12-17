@@ -1,5 +1,10 @@
 # Pullwick
 
+[![test](https://github.com/Chitresh-code/pullwick/actions/workflows/test.yml/badge.svg?branch=dev)](https://github.com/Chitresh-code/pullwick/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/Chitresh-code/pullwick)](https://github.com/Chitresh-code/pullwick/releases/latest)
+[![Go Reference](https://pkg.go.dev/badge/github.com/Chitresh-code/pullwick.svg)](https://pkg.go.dev/github.com/Chitresh-code/pullwick)
+[![license](https://img.shields.io/github/license/Chitresh-code/pullwick)](LICENSE)
+
 **Private git hosting from the machines you already own.**
 
 Pullwick turns your own computers into an authenticated git remote with a permanent HTTPS address
@@ -78,12 +83,28 @@ per-device hostname.
 
 ### 2. Install
 
-On every device that will serve repositories, download the archive for your platform from
-[Releases](https://github.com/Chitresh-code/pullwick/releases) and put `pullwick` on your `PATH`,
-or build from source:
+On every device that will serve repositories:
+
+**macOS and Linux**
 
 ```bash
-make install      # installs pullwick into $(go env GOPATH)/bin
+curl -fsSL https://github.com/Chitresh-code/pullwick/releases/latest/download/install.sh | bash
+```
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://github.com/Chitresh-code/pullwick/releases/latest/download/install.ps1 | iex
+```
+
+The installers put `pullwick` in `~/.local/bin` and verify the download against the release
+checksums. Set `PULLWICK_VERSION=1.2.0` to install a specific version, or `PULLWICK_INSTALL_DIR`
+to choose the folder.
+
+**With Go**
+
+```bash
+go install github.com/Chitresh-code/pullwick/cmd/pullwick@latest
 ```
 
 ### 3. Set up the first device
@@ -141,9 +162,24 @@ git pull pullwick main
 | `token create`, `token ls`, `token revoke` | Manage access tokens |
 | `pair`, `peer add`, `peer ls`, `peer rm`, `sync` | Manage and sync your devices |
 | `log` | Show the audit log |
-| `version` | Print the version |
+| `status` | Agent, tunnel, peer and per-repo sync health on this device |
+| `update`, `autoupdate on\|off`, `version` | Install releases, control automatic updates, print the version |
 
 Data is stored in `~/.pullwick` (configurable with `PULLWICK_HOME`).
+
+### Updates
+
+The agent checks for a new release every 6 hours and updates itself. It waits for clones and
+pushes in progress to finish, then restarts on the new version. To stay on the version you have:
+
+```bash
+pullwick autoupdate off
+pullwick update --version 1.1.0    # optional: move to a specific version first
+```
+
+`pullwick update` installs the latest release on demand, and `pullwick update --check` only reports
+whether one is available. Automatic updates apply to binaries from the installers or Releases;
+builds from source or `go install` are left alone.
 
 ## Development
 
@@ -160,7 +196,9 @@ Contributor guidelines are in [AGENTS.md](AGENTS.md); release notes are in [CHAN
 
 - Cloudflare's free plan limits a single request to 100 MB, which caps the size of one push.
 - Repositories are reachable only while at least one of your devices is online.
-- A Windows service installer is not yet available; run `pullwick serve` at logon instead.
+- Windows support is experimental: binaries and the installer are published, but there is no
+  service installer yet, so run `pullwick serve` at logon, and the end-to-end tests run on macOS
+  and Linux only. Windows applies an update at the next start rather than restarting itself.
 - Peer credentials are stored in the local database (file mode 0600) rather than the OS keychain.
 - Traffic is encrypted to Cloudflare's edge, which terminates TLS before the tunnel.
 - Networks that restrict tunnel or unfamiliar domains may block access. Make sure sharing code

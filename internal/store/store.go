@@ -38,11 +38,12 @@ CREATE TABLE IF NOT EXISTS audit (
 
 // Setting keys.
 const (
-	KeyMachine  = "machine"   // this device's name, e.g. laptop
-	KeyHost     = "host"      // public hostname clients use
-	KeyPeerHost = "peer_host" // hostname of this machine only, used by peers
-	KeyListen   = "listen"    // local listen address
-	KeyTunnel   = "tunnel"    // "1" once Cloudflare tunnels are set up
+	KeyMachine    = "machine"    // this device's name, e.g. laptop
+	KeyHost       = "host"       // public hostname clients use
+	KeyPeerHost   = "peer_host"  // hostname of this machine only, used by peers
+	KeyListen     = "listen"     // local listen address
+	KeyTunnel     = "tunnel"     // "1" once Cloudflare tunnels are set up
+	KeyAutoUpdate = "autoupdate" // "off" keeps the installed version; anything else updates automatically
 )
 
 // Store is the agent's SQLite database plus its data directory.

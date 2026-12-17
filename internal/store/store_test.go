@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -50,5 +51,24 @@ func TestTokenLifecycle(t *testing.T) {
 	}
 	if _, err := st.CheckToken(expiredPlain); err != ErrBadToken {
 		t.Errorf("expired token: err = %v", err)
+	}
+}
+
+func TestSyncResult(t *testing.T) {
+	st, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if at, msg := st.SyncResult("acme", "api"); at != 0 || msg != "" {
+		t.Fatalf("never synced: got %d %q", at, msg)
+	}
+	st.SetSyncResult("acme", "api", errors.New("peer desktop: timeout"))
+	if at, msg := st.SyncResult("acme", "api"); at == 0 || msg != "peer desktop: timeout" {
+		t.Fatalf("failed sync: got %d %q", at, msg)
+	}
+	st.SetSyncResult("acme", "api", nil)
+	if at, msg := st.SyncResult("acme", "api"); at == 0 || msg != "" {
+		t.Fatalf("ok sync: got %d %q", at, msg)
 	}
 }
