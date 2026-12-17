@@ -22,9 +22,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 - Go module path is now `github.com/Chitresh-code/pullwick`.
-
-### Fixed
-- Releases failed with HTTP 403 when creating the tag; the workflow now pushes the tag with git first.
 ## [1.1.0] - 2026-12-17
 
 ### Added

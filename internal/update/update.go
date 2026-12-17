@@ -77,6 +77,9 @@ func Newer(a, b string) bool {
 	return false
 }
 
+// Valid reports whether v is a release version such as "1.2.0".
+func Valid(v string) bool { return parse(v) != nil }
+
 // parse turns "1.2.3" into [1 2 3], or nil.
 func parse(v string) []int {
 	parts := strings.Split(v, ".")

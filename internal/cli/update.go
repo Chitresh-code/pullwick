@@ -34,6 +34,10 @@ func cmdUpdate(a *app, args []string) error {
 	cur := version()
 	target := *want
 	if target == "" {
+		if !update.Valid(cur) {
+			fmt.Printf("pullwick %s is a development build; the latest release is %s.\nInstall it with: pullwick update --version %s\n", cur, latest, latest)
+			return nil
+		}
 		if !update.Newer(latest, cur) {
 			fmt.Printf("pullwick %s is up to date.\n", cur)
 			return nil
