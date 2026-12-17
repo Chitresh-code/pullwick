@@ -29,3 +29,10 @@ func TestSplitRepo(t *testing.T) {
 		}
 	}
 }
+
+func TestRunVersionNeedsNoStore(t *testing.T) {
+	t.Setenv("PULLWICK_HOME", "/nonexistent/pullwick")
+	if err := Run([]string{"version"}); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-17
+
+### Added
+- `pullwick version` (also `--version`) prints the version. Release binaries report their release
+  version; `make build` reports `git describe`.
+- MIT license.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added

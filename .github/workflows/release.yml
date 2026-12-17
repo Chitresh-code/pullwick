@@ -43,7 +43,7 @@ jobs:
           for os in linux darwin; do
             for arch in amd64 arm64; do
               name=pullwick_${V}_${os}_${arch}
-              GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "build/$name/pullwick" ./cmd/pullwick
+              GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X pullwick/internal/cli.Version=$V" -o "build/$name/pullwick" ./cmd/pullwick
               cp README.md CHANGELOG.md "build/$name/"
               tar -czf "dist/$name.tar.gz" -C build "$name"
             done

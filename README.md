@@ -141,6 +141,7 @@ git pull pullwick main
 | `token create`, `token ls`, `token revoke` | Manage access tokens |
 | `pair`, `peer add`, `peer ls`, `peer rm`, `sync` | Manage and sync your devices |
 | `log` | Show the audit log |
+| `version` | Print the version |
 
 Data is stored in `~/.pullwick` (configurable with `PULLWICK_HOME`).
 
@@ -164,3 +165,7 @@ Contributor guidelines are in [AGENTS.md](AGENTS.md); release notes are in [CHAN
 - Traffic is encrypted to Cloudflare's edge, which terminates TLS before the tunnel.
 - Networks that restrict tunnel or unfamiliar domains may block access. Make sure sharing code
   this way is consistent with any policies that apply to it.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

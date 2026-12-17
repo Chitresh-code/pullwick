@@ -36,6 +36,8 @@ Devices:
   pullwick peer add NAME URL TOKEN
   pullwick peer ls | peer rm NAME
   pullwick sync                      sync now instead of waiting for the next tick
+
+  pullwick version                   print the version
 `
 
 // app is what every command gets: the local store and a syncer over it.
@@ -61,6 +63,9 @@ var commands = map[string]command{
 	"sync":      cmdSync,
 }
 
+// Version is set at build time with -ldflags "-X pullwick/internal/cli.Version=...".
+var Version = "dev"
+
 // ErrUsage means the arguments were wrong; usage has already been printed.
 var ErrUsage = errors.New("usage")
 
@@ -71,6 +76,10 @@ func Run(args []string) error {
 		if len(args) == 0 {
 			return ErrUsage
 		}
+		return nil
+	}
+	if args[0] == "version" || args[0] == "--version" {
+		fmt.Println("pullwick", Version)
 		return nil
 	}
 	cmd, ok := commands[args[0]]

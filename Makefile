@@ -1,9 +1,11 @@
 BIN := bin/pullwick
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+LDFLAGS := -X pullwick/internal/cli.Version=$(VERSION)
 
 .PHONY: build test e2e check install clean
 
 build:
-	go build -o $(BIN) ./cmd/pullwick
+	go build -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/pullwick
 
 test:
 	go vet ./...
@@ -15,7 +17,7 @@ e2e: build
 check: test e2e
 
 install:
-	go install ./cmd/pullwick
+	go install -ldflags "$(LDFLAGS)" ./cmd/pullwick
 
 clean:
 	rm -rf bin
