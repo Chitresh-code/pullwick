@@ -8,7 +8,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -31,6 +33,10 @@ func envOr(key, def string) string {
 	}
 	return def
 }
+
+// releaseKey is the base64 Ed25519 public key that signs checksums.txt. The private half is the
+// RELEASE_SIGNING_KEY secret in GitHub Actions. Installed agents reject releases signed by any other key.
+var releaseKey = "3BfmX+HCSyG3DzGzQewA/ctyNDKsVSb081zwVS4BOsY="
 
 const maxArchive = 200 << 20
 
@@ -97,8 +103,8 @@ func parse(v string) []int {
 	return out
 }
 
-// Install downloads version v for this OS and CPU, checks it against the release's checksums.txt,
-// and replaces the binary at exe. The running process keeps its old code until it restarts.
+// Install downloads version v for this OS and CPU, checks it against the release's signed
+// checksums.txt, and replaces the binary at exe. The running process keeps its old code until it restarts.
 func Install(ctx context.Context, v, exe string) error {
 	if parse(v) == nil {
 		return fmt.Errorf("bad version %q", v)
@@ -112,6 +118,13 @@ func Install(ctx context.Context, v, exe string) error {
 	base := Releases + "/download/v" + v + "/"
 	sums, err := get(ctx, base+"checksums.txt")
 	if err != nil {
+		return err
+	}
+	sig, err := get(ctx, base+"checksums.txt.sig")
+	if err != nil {
+		return fmt.Errorf("release v%s has no usable signature: %w", v, err)
+	}
+	if err := verifySignature(sums, sig); err != nil {
 		return err
 	}
 	data, err := get(ctx, base+archive)
@@ -146,6 +159,18 @@ func get(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("download %s: larger than %d bytes", path.Base(url), maxArchive)
 	}
 	return b, err
+}
+
+// verifySignature checks that sig is releaseKey's Ed25519 signature of sums.
+func verifySignature(sums, sig []byte) error {
+	key, err := base64.StdEncoding.DecodeString(releaseKey)
+	if err != nil || len(key) != ed25519.PublicKeySize {
+		return errors.New("bad release public key")
+	}
+	if !ed25519.Verify(key, sums, sig) {
+		return errors.New("checksums.txt is not signed by the pullwick release key")
+	}
+	return nil
 }
 
 // verify checks data against the "<sha256>  <file>" line for file in a checksums.txt.

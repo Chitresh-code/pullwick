@@ -174,8 +174,11 @@ pushes in progress to finish, then restarts on the new version. To stay on the v
 
 ```bash
 pullwick autoupdate off
-pullwick update --version 1.1.0    # optional: move to a specific version first
+pullwick update --version X.Y.Z    # optional: move to a specific version first
 ```
+
+Updates are installed only if they carry a valid pullwick release signature. Versions up to 1.2.0
+are unsigned; to go back to one, use the installer with `PULLWICK_VERSION`.
 
 `pullwick update` installs the latest release on demand, and `pullwick update --check` only reports
 whether one is available. Automatic updates apply to binaries from the installers or Releases;
@@ -194,7 +197,10 @@ Contributor guidelines are in [AGENTS.md](AGENTS.md); release notes are in [CHAN
 
 ## Limitations
 
-- Cloudflare's free plan limits a single request to 100 MB, which caps the size of one push.
+- Cloudflare's free plan limits a single request to 100 MB, which caps the size of one push. Git
+  reports a larger one as `RPC failed; HTTP 413`, and may still end with `Everything up-to-date`
+  although nothing was pushed. Push the commits in smaller batches, oldest first:
+  `git push origin <commit>:main`. A single commit over the limit has to be split.
 - Repositories are reachable only while at least one of your devices is online.
 - Windows support is experimental: binaries and the installer are published, but there is no
   service installer yet, so run `pullwick serve` at logon, and the end-to-end tests run on macOS
