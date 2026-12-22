@@ -87,6 +87,13 @@ pa sync >/dev/null 2>&1
 git -C "$T/c1" fetch -q
 git -C "$T/c1" branch -r | grep -q "conflict/desktop/main" && pass "diverged branch kept as conflict/desktop/main" || fail "divergence lost"
 
+# an empty repo created on laptop takes a first push there and replicates to desktop
+pa create acme/new >/dev/null
+pa sync >/dev/null && pass "empty repo syncs cleanly" || fail "sync with an empty repo"
+git init -q "$T/new"; (cd "$T/new"; echo hi >f; git add f; git commit -qm first; git push -q "http://x:$RW@$A/acme/new.git" main)
+git clone -q "http://x:$R@$B/acme/new.git" "$T/new2" && [ "$(cat "$T/new2/f")" = hi ] && pass "push to a created repo, clone from the other device" || fail "created repo"
+pb create acme/new >/dev/null 2>&1 && fail "desktop reused a name taken on laptop" || pass "create refuses a name taken on another device"
+
 # large push (> git's 1 MiB postBuffer, so chunked request body)
 (cd "$T/c3"; git pull -q --no-rebase origin main; head -c 5000000 /dev/urandom >big.bin; git add big.bin; git commit -qm big; git push -q origin main) \
   && pass "5 MB chunked push" || fail "large push"

@@ -22,6 +22,7 @@ Setup (once per machine):
   pullwick serve [--no-tunnel]       run the agent in the foreground
 
 Repos:
+  pullwick create WORKSPACE/REPO     new empty repo to push to
   pullwick share WORKSPACE/REPO PATH [--branches main,release/*]
   pullwick unshare WORKSPACE/REPO
   pullwick ls
@@ -58,6 +59,7 @@ var commands = map[string]command{
 	"serve":      cmdServe,
 	"install":    cmdInstall,
 	"uninstall":  cmdUninstall,
+	"create":     cmdCreate,
 	"share":      cmdShare,
 	"unshare":    cmdUnshare,
 	"ls":         cmdList,

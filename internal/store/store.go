@@ -16,7 +16,7 @@ const schema = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS repos (
   ws TEXT NOT NULL, name TEXT NOT NULL,
-  work_path TEXT NOT NULL DEFAULT '',   -- local working repo; empty = copy received from a peer only
+  work_path TEXT NOT NULL DEFAULT '',   -- local working repo; empty = created empty, or received from a peer
   branches TEXT NOT NULL DEFAULT '',    -- comma-separated branch patterns copied from work_path
   deleted INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL,

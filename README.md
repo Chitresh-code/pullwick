@@ -141,6 +141,13 @@ pullwick share acme/api ~/code/api --branches main,release/*
 pullwick token create acme --write --expires 30d --note "acme ci"
 ```
 
+Or create an empty repository to push to, for example on an always-on server:
+
+```bash
+pullwick create acme/web
+git push https://git.example.com/acme/web.git main   # from any clone, with a --write token
+```
+
 Collaborators clone with any username and the token as the password:
 
 ```bash
@@ -158,7 +165,7 @@ git pull pullwick main
 | Command | Description |
 |---|---|
 | `setup`, `install`, `uninstall`, `serve` | Configure the device and run the agent |
-| `share`, `unshare`, `ls` | Manage published repositories |
+| `create`, `share`, `unshare`, `ls` | Manage published repositories |
 | `token create`, `token ls`, `token revoke` | Manage access tokens |
 | `pair`, `peer add`, `peer ls`, `peer rm`, `sync` | Manage and sync your devices |
 | `log` | Show the audit log |
