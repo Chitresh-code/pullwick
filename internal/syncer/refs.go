@@ -23,11 +23,27 @@ func fromWork(ctx context.Context, mirror string, r store.Repo) error {
 			continue
 		}
 		spec := "refs/heads/" + b + ":refs/heads/" + b
-		if _, err := gitx.Run(ctx, nil, "-C", mirror, "fetch", "--no-tags", "--quiet", r.WorkPath, spec); err != nil {
+		if _, err := gitx.Run(ctx, nil, "-C", mirror, "fetch", "--no-tags", "--quiet", r.WorkPath, spec); err != nil && !nothingNew(ctx, mirror, r.WorkPath, b) {
 			errs = append(errs, fmt.Errorf("branch %s from %s: %w", b, r.WorkPath, err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// nothingNew reports whether the served copy already has every commit on the working repo's branches
+// matching b. Git refuses that fetch as a non-fast-forward, but it only means the owner has not pulled yet.
+func nothingNew(ctx context.Context, mirror, work, b string) bool {
+	out, err := gitx.Run(ctx, nil, "ls-remote", "--heads", work, "refs/heads/"+b)
+	if err != nil || out == "" {
+		return false
+	}
+	for _, line := range strings.Split(out, "\n") {
+		commit, ref, _ := strings.Cut(line, "\t")
+		if !gitx.IsAncestor(ctx, mirror, commit, ref) {
+			return false
+		}
+	}
+	return true
 }
 
 // fromPeer fetches the peer's branches into refs/peers/<peer>/ and fast-forwards local branches.

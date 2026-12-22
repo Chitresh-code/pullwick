@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   without a valid signature. Versions up to 1.2.0 are unsigned, so going back to one needs the
   installer with `PULLWICK_VERSION`.
 
+### Fixed
+- `pullwick status` and `pullwick sync` no longer report a failure when the working repo is only
+  behind the served copy, for example before you pull a collaborator's push.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added
