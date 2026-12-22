@@ -111,8 +111,12 @@ other indefinitely.
 
 ## Consistency across devices
 
-Every request begins with a presync, and a background loop repeats it every 30 s. Each run
-compares every branch with the peer's copy:
+Every request begins with a presync, and a background loop repeats it every 30 s. The background
+copy has no total time limit, so a large first copy can finish; it stops only when the peer sends
+under 1 KB/s for 5 minutes. One sync runs per repo at a time: a request that finds one running waits
+at most its 8 s presync limit, then serves what the device already has. Tokens and the repo list
+replicate in a separate loop, so a long copy does not delay revocations. Each run compares every
+branch with the peer's copy:
 
 ```mermaid
 flowchart TD

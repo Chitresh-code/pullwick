@@ -14,6 +14,10 @@ import (
 // ConflictPrefix names branches that hold a peer's diverged version: conflict/<peer>/<branch>.
 const ConflictPrefix = "conflict/"
 
+// stallSeconds is how long a peer may send under 1 KB/s before git gives up on it. It is generous
+// because a peer is nearly silent while it packs a large repo.
+var stallSeconds = "300"
+
 // fromWork copies only the exposed branches, fast-forward only, so pushed commits are never overwritten.
 func fromWork(ctx context.Context, mirror string, r store.Repo) error {
 	var errs []error
@@ -51,7 +55,8 @@ func nothingNew(ctx context.Context, mirror, work, b string) bool {
 func fromPeer(ctx context.Context, mirror string, p store.Peer, r store.Repo) error {
 	url := p.URL + "/" + r.WS + "/" + r.Name + ".git"
 	ns := "refs/peers/" + p.Name + "/"
-	if _, err := gitx.Run(ctx, gitx.BasicAuthEnv(p.Token), "-C", mirror, "fetch", "--no-tags", "--prune", "--quiet", url, "+refs/heads/*:"+ns+"*"); err != nil {
+	if _, err := gitx.Run(ctx, gitx.BasicAuthEnv(p.Token), "-C", mirror,
+		"-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime="+stallSeconds, "fetch", "--no-tags", "--prune", "--quiet", url, "+refs/heads/*:"+ns+"*"); err != nil {
 		return err
 	}
 	out, err := gitx.Run(ctx, nil, "-C", mirror, "for-each-ref", "--format=%(refname) %(objectname)", ns)

@@ -42,7 +42,11 @@ func FetchState(ctx context.Context, p store.Peer) (State, error) {
 // SyncState merges repo and token tables from every reachable peer.
 // The newest update wins, except that a revoked token stays revoked.
 func (s *Syncer) SyncState(ctx context.Context) {
-	defer s.lock("_state")()
+	unlock, err := s.lock(ctx, "_state")
+	if err != nil {
+		return // the sync that holds the lock is fetching the same state
+	}
+	defer unlock()
 	peers, err := s.st.Peers()
 	if err != nil {
 		log.Printf("list peers: %v", err)
