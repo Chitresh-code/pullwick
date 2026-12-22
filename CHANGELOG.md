@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
 ### Security
 - Releases are signed (Ed25519), and `pullwick update` and automatic updates refuse a release
   without a valid signature. Versions up to 1.2.0 are unsigned, so going back to one needs the
