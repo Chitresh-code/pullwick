@@ -187,8 +187,10 @@ erDiagram
 
 - `repos` and `tokens` replicate between devices through `GET /_pullwick/state` (peer tokens only).
   The newest `updated_at` wins, and a revoke can never be undone by a merge.
-- `work_path` and `branches` never leave the device. A repo received from a peer has an empty
-  `work_path` and is served from its copy alone.
+- `work_path` and `branches` never leave the device. A repo received from a peer, or made with
+  `pullwick create`, has an empty `work_path` and is served from its copy alone.
+- `pullwick create` refuses a name that was unshared: devices keep those copies, so sync would
+  merge the old commits into the new repo.
 - `settings`, `peers` and `audit` are per device.
 - Token plaintext is shown once and never stored. Peer tokens are kept in plain text in
   `peers.token`, in a database file with mode 0600.

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- `pullwick create WORKSPACE/REPO` makes an empty repo to push to, with no working copy on that
+  device, for example on an always-on server.
+
 ## [1.3.0] - 2026-12-22
 
 ### Security

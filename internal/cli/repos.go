@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/Chitresh-code/pullwick/internal/gitx"
 	"github.com/Chitresh-code/pullwick/internal/store"
@@ -69,6 +70,37 @@ func cmdShare(a *app, args []string) error {
 	return nil
 }
 
+func cmdCreate(a *app, args []string) error {
+	if err := need(args, 1, "create WORKSPACE/REPO"); err != nil {
+		return err
+	}
+	ws, name, err := splitRepo(args[0])
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	a.sy.SyncState(ctx) // the name may already be taken on another device
+	if r, ok := a.st.Repo(ws, name); ok {
+		if r.Deleted {
+			// Every device keeps its copy after unshare, and sync would merge those commits back in.
+			return fmt.Errorf("%s/%s was unshared and its old commits are still kept: choose another name", ws, name)
+		}
+		return fmt.Errorf("%s/%s already exists", ws, name)
+	}
+	// Mirror first: once the repo is listed, a running agent may try to create it too.
+	if _, err := a.sy.EnsureMirror(context.Background(), ws, name); err != nil {
+		return err
+	}
+	if err := a.st.PutRepo(store.Repo{WS: ws, Name: name, UpdatedAt: store.Now()}); err != nil {
+		return err
+	}
+	url := a.cloneURL(ws, name)
+	fmt.Printf("Created %s/%s (empty, default branch main)\n  clone URL: %s\n  Push to it: git remote add origin %s && git push -u origin main\n  Grant access: pullwick token create %s --write\n",
+		ws, name, url, url, ws)
+	return nil
+}
+
 func cmdUnshare(a *app, args []string) error {
 	if err := need(args, 1, "unshare WORKSPACE/REPO"); err != nil {
 		return err
@@ -100,7 +132,7 @@ func cmdList(a *app, _ []string) error {
 	for _, r := range repos {
 		src, br := r.WorkPath, r.Branches
 		if src == "" {
-			src, br = "(synced from peer)", "-"
+			src, br = "(no working repo here)", "-"
 		}
 		fmt.Fprintf(tw, "%s/%s\t%s\t%s\t%s\n", r.WS, r.Name, br, src, a.cloneURL(r.WS, r.Name))
 	}

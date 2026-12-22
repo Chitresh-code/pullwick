@@ -53,3 +53,22 @@ func TestSyncSummary(t *testing.T) {
 		}
 	}
 }
+
+func TestCreate(t *testing.T) {
+	t.Setenv("PULLWICK_HOME", t.TempDir())
+	if err := Run([]string{"create", "acme/api"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run([]string{"create", "acme/api"}); err == nil {
+		t.Error("created the same repo twice")
+	}
+	if err := Run([]string{"unshare", "acme/api"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run([]string{"create", "acme/api"}); err == nil {
+		t.Error("reused an unshared name whose old commits are still kept")
+	}
+	if err := Run([]string{"create", "acme/../x"}); err == nil {
+		t.Error("accepted an invalid name")
+	}
+}
