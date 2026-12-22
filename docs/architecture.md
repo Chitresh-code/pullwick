@@ -73,7 +73,7 @@ flowchart TD
 | `internal/service` | Installs the agent as a login service. |
 | `internal/store` | The only package that touches SQLite. Validates names used in paths. |
 | `internal/gitx` | Runs `git` without prompts; passes credentials through env, never argv. |
-| `internal/update` | Finds the latest release, downloads and checksum-verifies the archive for this OS and CPU, swaps the binary by rename, restarts in place. |
+| `internal/update` | Finds the latest release, downloads the archive for this OS and CPU, verifies its signed checksum, swaps the binary by rename, restarts in place. |
 
 Rule: dependencies point down this table only. `store` and `gitx` import no other internal package.
 
@@ -111,8 +111,12 @@ other indefinitely.
 
 ## Consistency across devices
 
-Every request begins with a presync, and a background loop repeats it every 30 s. Each run
-compares every branch with the peer's copy:
+Every request begins with a presync, and a background loop repeats it every 30 s. The background
+copy has no total time limit, so a large first copy can finish; it stops only when the peer sends
+under 1 KB/s for 5 minutes. One sync runs per repo at a time: a request that finds one running waits
+at most its 8 s presync limit, then serves what the device already has. Tokens and the repo list
+replicate in a separate loop, so a long copy does not delay revocations. Each run compares every
+branch with the peer's copy:
 
 ```mermaid
 flowchart TD
@@ -233,8 +237,8 @@ sequenceDiagram
         A->>GH: HEAD /releases/latest
         GH-->>A: 302 /releases/tag/vX.Y.Z
         alt newer than the running version
-            A->>GH: checksums.txt and pullwick_X.Y.Z_os_arch archive
-            A->>A: verify SHA-256, write pullwick.new, rename over pullwick
+            A->>GH: checksums.txt, checksums.txt.sig and pullwick_X.Y.Z_os_arch archive
+            A->>A: verify Ed25519 signature and SHA-256, write pullwick.new, rename over pullwick
             A->>A: stop accepting requests, wait for in-flight git requests (up to 2 min)
             A->>A: exec the new binary with the same arguments (same PID)
         end
@@ -246,8 +250,14 @@ sequenceDiagram
 - `pullwick autoupdate off` stores `autoupdate=off` in `settings`; it is per device and not
   replicated. Each device also records its last full sync per repo in `settings` (`sync:<ws>/<repo>`)
   for `pullwick status`.
-- The checksum guards against corrupted downloads, not against a compromised release: it is
-  published alongside the archive. Signed releases would be the upgrade.
+- The release workflow signs `checksums.txt` with an Ed25519 key held in the `RELEASE_SIGNING_KEY`
+  Actions secret; the public key is compiled into the binary (`releaseKey` in `internal/update`).
+  Self-update refuses a release without a valid signature, so replacing release files is not
+  enough to reach running agents. It does not protect against someone who can read the secret or
+  change the release workflow.
+- Changing the key strands installed agents: they must be reinstalled with the installer. To
+  rotate it, first release a version, signed with the old key, that also accepts the new one.
+- The installers check only the checksum, because they are downloaded from the same release.
 - On Windows a running `.exe` can be renamed but not replaced, so the old one is kept as
   `pullwick.exe.old` and the new version runs at the next start.
 

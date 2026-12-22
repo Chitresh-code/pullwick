@@ -52,6 +52,18 @@ jobs:
           cp scripts/install.sh scripts/install.ps1 dist/
           (cd dist && sha256sum * > checksums.txt)
 
+      # Runs before the tag is pushed: a missing or wrong key fails the job with nothing published.
+      - name: Sign checksums
+        env:
+          KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::the RELEASE_SIGNING_KEY secret is not set"; exit 1; }
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.pem"
+          trap 'rm -f "$RUNNER_TEMP/key.pem"' EXIT
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/key.pem" -in dist/checksums.txt -out dist/checksums.txt.sig
+          PULLWICK_DIST="$PWD/dist" go test -count=1 -run TestDistSignature ./internal/update
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

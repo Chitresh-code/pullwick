@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
+### Security
+- Releases are signed (Ed25519), and `pullwick update` and automatic updates refuse a release
+  without a valid signature. Versions up to 1.2.0 are unsigned, so going back to one needs the
+  installer with `PULLWICK_VERSION`.
+
+### Fixed
+- `pullwick status` and `pullwick sync` no longer report a failure when the working repo is only
+  behind the served copy, for example before you pull a collaborator's push.
+- The first copy of a large repo to another device is no longer stopped after 2 minutes and
+  restarted forever. Background sync now gives up only when the other device stops sending.
+- A long copy no longer delays token revocations on that device, or holds up clones and pushes of
+  the same repo for more than 8 seconds.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

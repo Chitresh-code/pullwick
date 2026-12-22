@@ -60,6 +60,7 @@ git clone -q "$(url $RW $B)" "$T/c3"
 (cd "$T/c3"; echo client >h; git add h; git commit -qm from-client; git push -q origin main)
 git -C "$T/c1" fetch -q
 git -C "$T/c1" cat-file -e origin/main:h && pass "client push via desktop, fetched via laptop" || fail "push not propagated"
+grep -q "acme/svc: ok" <<<"$(pa sync)" && pass "working repo behind the served copy is not a sync failure" || fail "behind working repo reported as failed"
 git -C "$W" pull -q pullwick main
 [ -f "$W/h" ] && pass "owner pulls client commit into working repo" || fail "pull into working repo"
 

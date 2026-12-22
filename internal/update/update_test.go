@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"net/http"
@@ -58,7 +60,17 @@ func fakeRelease(t *testing.T, v string, binary []byte, corrupt bool) {
 	}
 	sums := hex.EncodeToString(sum[:]) + "  " + archive + "\n"
 
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldKey := releaseKey
+	releaseKey = base64.StdEncoding.EncodeToString(pub)
+	t.Cleanup(func() { releaseKey = oldKey })
+	sig := ed25519.Sign(priv, []byte(sums))
+
 	mux := http.NewServeMux()
+	mux.HandleFunc("/releases/download/v"+v+"/checksums.txt.sig", func(w http.ResponseWriter, r *http.Request) { w.Write(sig) })
 	mux.HandleFunc("/releases/latest", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/releases/tag/v"+v, http.StatusFound)
 	})
@@ -97,5 +109,39 @@ func TestInstallRejectsBadChecksum(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(exe); string(got) != "old binary" {
 		t.Fatalf("old binary changed: %q", got)
+	}
+}
+
+func TestInstallRejectsWrongKey(t *testing.T) {
+	realKey := releaseKey
+	fakeRelease(t, "1.2.0", []byte("tampered"), false)
+	releaseKey = realKey // the fake release is signed with a different key
+	exe := filepath.Join(t.TempDir(), "pullwick")
+	os.WriteFile(exe, []byte("old binary"), 0o755)
+	if err := Install(context.Background(), "1.2.0", exe); err == nil {
+		t.Fatal("installed a release signed with the wrong key")
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old binary" {
+		t.Fatalf("old binary changed: %q", got)
+	}
+}
+
+// TestDistSignature runs in the release workflow: the files about to be published must verify with
+// the key compiled into the binaries, or no agent could update to them.
+func TestDistSignature(t *testing.T) {
+	dir := os.Getenv("PULLWICK_DIST")
+	if dir == "" {
+		t.Skip("PULLWICK_DIST not set")
+	}
+	sums, err := os.ReadFile(filepath.Join(dir, "checksums.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig, err := os.ReadFile(filepath.Join(dir, "checksums.txt.sig"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verifySignature(sums, sig); err != nil {
+		t.Fatal(err)
 	}
 }

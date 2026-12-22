@@ -19,24 +19,29 @@ import (
 type Syncer struct {
 	st      *store.Store
 	mu      sync.Mutex
-	locks   map[string]*sync.Mutex
+	locks   map[string]chan struct{} // holds one value while locked
 	lastErr map[string]string
 }
 
 func New(st *store.Store) *Syncer {
-	return &Syncer{st: st, locks: map[string]*sync.Mutex{}, lastErr: map[string]string{}}
+	return &Syncer{st: st, locks: map[string]chan struct{}{}, lastErr: map[string]string{}}
 }
 
-func (s *Syncer) lock(key string) (unlock func()) {
+// lock waits for key until ctx ends, so a request never hangs behind a long first copy.
+func (s *Syncer) lock(ctx context.Context, key string) (unlock func(), err error) {
 	s.mu.Lock()
 	l, ok := s.locks[key]
 	if !ok {
-		l = &sync.Mutex{}
+		l = make(chan struct{}, 1)
 		s.locks[key] = l
 	}
 	s.mu.Unlock()
-	l.Lock()
-	return l.Unlock
+	select {
+	case l <- struct{}{}:
+		return func() { <-l }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("another sync of %s is still running: %w", key, ctx.Err())
+	}
 }
 
 // logChange logs only when the result for key changes, so an offline peer is reported once, not every tick.
@@ -81,7 +86,11 @@ func (s *Syncer) EnsureMirror(ctx context.Context, ws, name string) (string, err
 
 // SyncRepo updates the served copy from the working repo and, when withPeers is set, from online peers.
 func (s *Syncer) SyncRepo(ctx context.Context, r store.Repo, withPeers bool) error {
-	defer s.lock(r.WS + "/" + r.Name)()
+	unlock, err := s.lock(ctx, r.WS+"/"+r.Name)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	mirror, err := s.EnsureMirror(ctx, r.WS, r.Name)
 	if err != nil {
 		return err
@@ -106,23 +115,39 @@ func (s *Syncer) SyncRepo(ctx context.Context, r store.Repo, withPeers bool) err
 	return err
 }
 
-// Run syncs state and every repo, then waits `every`, until ctx ends.
+// Run syncs state and every repo, then waits `every`, until ctx ends. State has its own loop so that
+// a long repo copy never delays token revocations.
 func (s *Syncer) Run(ctx context.Context, every time.Duration) {
-	for {
+	state := func() {
 		c, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
 		s.SyncState(c)
-		cancel()
+	}
+	state() // first, so the repo loop starts with the peers' repo lists
+	go func() {
+		for wait(ctx, every) {
+			state()
+		}
+	}()
+	for {
 		repos, err := s.st.Repos(false)
 		s.logChange("list repos", err)
 		for _, r := range repos {
-			c, cancel := context.WithTimeout(ctx, 2*time.Minute)
-			s.logChange("sync "+r.WS+"/"+r.Name, s.SyncRepo(c, r, true))
-			cancel()
+			// No time limit: a first copy can be large. fromPeer gives up on a peer that stops sending.
+			s.logChange("sync "+r.WS+"/"+r.Name, s.SyncRepo(ctx, r, true))
 		}
-		select {
-		case <-ctx.Done():
+		if !wait(ctx, every) {
 			return
-		case <-time.After(every):
 		}
+	}
+}
+
+// wait sleeps for d and reports false when ctx ended first.
+func wait(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(d):
+		return true
 	}
 }
