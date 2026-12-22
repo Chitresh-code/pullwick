@@ -9,6 +9,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - `pullwick create WORKSPACE/REPO` makes an empty repo to push to, with no working copy on that
   device, for example on an always-on server.
+- Branches outside a repo's protected list can be force-pushed and deleted, on every device.
+  `pullwick protect WORKSPACE/REPO main,release/*` sets the list; `main` is always protected. New
+  repos protect `main` or their shared branches. Repos shared before this version keep refusing
+  every force push and delete until you run `pullwick protect` or share them again. Update all
+  devices first: older versions keep the old branch or record a conflict.
+- `pullwick recover WORKSPACE/REPO` lists commits dropped by a force push or delete, and restores
+  one as a new branch.
+
+### Security
+- Internal refs that hold other devices' branches are no longer shown to clients or writable by them.
 
 ## [1.3.0] - 2026-12-22
 

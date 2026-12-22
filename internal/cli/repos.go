@@ -13,6 +13,7 @@ import (
 
 	"github.com/Chitresh-code/pullwick/internal/gitx"
 	"github.com/Chitresh-code/pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/syncer"
 )
 
 func cmdShare(a *app, args []string) error {
@@ -43,7 +44,14 @@ func cmdShare(a *app, args []string) error {
 		*branches = current
 	}
 
-	r := store.Repo{WS: ws, Name: name, WorkPath: top, Branches: *branches, UpdatedAt: store.Now()}
+	prev, _ := a.st.Repo(ws, name)
+	protected := prev.Protected
+	for _, b := range strings.Split(*branches, ",") {
+		if b = strings.TrimSpace(b); b != "" && (protected == "" || !syncer.Protected(protected, b)) {
+			protected = strings.TrimPrefix(protected+","+b, ",")
+		}
+	}
+	r := store.Repo{WS: ws, Name: name, WorkPath: top, Branches: *branches, Protected: protected, UpdatedAt: max(store.Now(), prev.UpdatedAt+1)}
 	if err := a.st.PutRepo(r); err != nil {
 		return err
 	}
@@ -92,7 +100,7 @@ func cmdCreate(a *app, args []string) error {
 	if _, err := a.sy.EnsureMirror(context.Background(), ws, name); err != nil {
 		return err
 	}
-	if err := a.st.PutRepo(store.Repo{WS: ws, Name: name, UpdatedAt: store.Now()}); err != nil {
+	if err := a.st.PutRepo(store.Repo{WS: ws, Name: name, Protected: "main", UpdatedAt: store.Now()}); err != nil {
 		return err
 	}
 	url := a.cloneURL(ws, name)
@@ -113,7 +121,7 @@ func cmdUnshare(a *app, args []string) error {
 	if !ok || r.Deleted {
 		return fmt.Errorf("%s/%s is not shared", ws, name)
 	}
-	r.Deleted, r.UpdatedAt = true, store.Now()
+	r.Deleted, r.UpdatedAt = true, max(store.Now(), r.UpdatedAt+1)
 	if err := a.st.PutRepo(r); err != nil {
 		return err
 	}

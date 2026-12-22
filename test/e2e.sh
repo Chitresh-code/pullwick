@@ -94,6 +94,25 @@ git init -q "$T/new"; (cd "$T/new"; echo hi >f; git add f; git commit -qm first;
 git clone -q "http://x:$R@$B/acme/new.git" "$T/new2" && [ "$(cat "$T/new2/f")" = hi ] && pass "push to a created repo, clone from the other device" || fail "created repo"
 pb create acme/new >/dev/null 2>&1 && fail "desktop reused a name taken on laptop" || pass "create refuses a name taken on another device"
 
+# branch rules: unprotected branches can be rewritten and deleted, on every device, without losing commits
+N=$T/new; NA="http://x:$RW@$A/acme/new.git" NB="http://x:$RW@$B/acme/new.git"
+tip() { git ls-remote "$1" "refs/heads/$2" | cut -f1; }
+(cd "$N"; git switch -q -c feat; echo 1 >a; git add a; git commit -qm one; git push -q "$NA" feat)
+first=$(git -C "$N" rev-parse feat)
+[ "$(tip "$NB" feat)" = "$first" ] && pass "feature branch replicated" || fail "feature branch missing on desktop"
+(cd "$N"; git commit -q --amend -m rewritten; git push -q -f "$NA" feat)
+[ "$(tip "$NB" feat)" = "$(git -C "$N" rev-parse feat)" ] && ! git ls-remote "$NB" | grep -q conflict/ && pass "force push replicated without a conflict branch" || fail "force push not replicated"
+git -C "$N" push -q "$NB" --delete feat   # deleted on desktop, laptop still has it
+[ -z "$(tip "$NA" feat)" ] && [ -z "$(tip "$NB" feat)" ] && pass "deleted branch is gone from both devices" || fail "deleted branch came back"
+rec=$(pa recover acme/new); grep -q "deleted" <<<"$rec" && grep -q "force push *$first" <<<"$rec" && pass "dropped commits listed on both devices" || { echo "$rec"; fail "recover list"; }
+pa recover acme/new "$first" feat >/dev/null
+[ "$(tip "$NB" feat)" = "$first" ] && [ "$(tip "$NA" feat)" = "$first" ] && pass "recovered branch stays and replicates" || fail "recover"
+git -C "$N" push -q -f "$NA" "$(git -C "$N" commit-tree -m other "HEAD^{tree}"):refs/heads/main" 2>/dev/null && fail "main rewritten" || pass "force push to protected main refused"
+git ls-remote "$NA" | grep -qE 'refs/(peers|rewrites|peer-rewrites)/' && fail "internal refs visible to clients" || pass "internal refs hidden from clients"
+git -C "$N" push -q "$NA" main:refs/rewrites/1/x/y 2>/dev/null && fail "client wrote an internal ref" || pass "internal refs refuse pushes"
+pb protect acme/new 'main,fe*' >/dev/null; pa sync >/dev/null
+git -C "$N" push -q "$NA" --delete feat 2>/dev/null && fail "protect not replicated" || pass "protect applies on the other device"
+
 # large push (> git's 1 MiB postBuffer, so chunked request body)
 (cd "$T/c3"; git pull -q --no-rebase origin main; head -c 5000000 /dev/urandom >big.bin; git add big.bin; git commit -qm big; git push -q origin main) \
   && pass "5 MB chunked push" || fail "large push"

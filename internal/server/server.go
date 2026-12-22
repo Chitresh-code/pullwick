@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 
 	"github.com/Chitresh-code/pullwick/internal/store"
 	"github.com/Chitresh-code/pullwick/internal/syncer"
@@ -18,6 +20,8 @@ type Server struct {
 	st     *store.Store
 	sync   *syncer.Syncer
 	gitBin string
+	self   string // this binary, run by the git hooks
+	hooks  string // core.hooksPath for pushes that may rewrite branches
 }
 
 func New(st *store.Store, sy *syncer.Syncer) (*Server, error) {
@@ -25,7 +29,21 @@ func New(st *store.Store, sy *syncer.Syncer) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{st: st, sync: sy, gitBin: g}, nil
+	self, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	hooks := filepath.Join(st.Dir(), "hooks")
+	if err := os.MkdirAll(hooks, 0o700); err != nil {
+		return nil, err
+	}
+	for _, h := range []string{"update", "post-receive"} {
+		script := "#!/bin/sh\nexec \"$PULLWICK_BIN\" hook " + h + " \"$@\"\n"
+		if err := os.WriteFile(filepath.Join(hooks, h), []byte(script), 0o700); err != nil {
+			return nil, err
+		}
+	}
+	return &Server{st: st, sync: sy, gitBin: g, self: self, hooks: hooks}, nil
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {

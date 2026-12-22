@@ -134,8 +134,17 @@ flowchart TD
 - **Working repo → served copy**: only the branches published for that repo are copied, and only
   as fast-forwards, so a collaborator's push is never overwritten by local work. The owner merges
   it with `git pull pullwick <branch>`.
-- **History is append-only for collaborators**: each served copy sets `receive.denyNonFastForwards`
-  and `receive.denyDeletes`.
+- **Branch rules**: each served copy sets `receive.denyNonFastForwards` and `receive.denyDeletes`. For
+  a repo with a `protected` list, the server lifts both for the request and git's `update` hook
+  (`pullwick hook update`) refuses rewrites and deletes of protected branches, and deletes of tags.
+  An empty list protects every branch.
+- **Dropped versions**: after a push rewrites or deletes a branch, the `post-receive` hook stores
+  `refs/rewrites/<unix ms>/<new commit>/<branch>` pointing at the old commit. Peers fetch these
+  refs with the branches. Before the comparison above, a tip that a record dropped, and that no
+  equal or newer record contains in its new version, counts as outdated: theirs is ignored, ours is
+  replaced, or removed if the branch was deleted. Commits added on top of a dropped version are not
+  outdated, so they survive. The refs also keep the old commits for `pullwick recover`; they never
+  expire.
 - **Devices online together**: a push based on outdated commits is rejected with "fetch first",
   because the presync has already pulled the newer commit.
 - **Devices offline from each other**: both sides keep their commits, and the divergence appears
@@ -154,6 +163,7 @@ erDiagram
         text name PK
         text work_path "local only"
         text branches "local only"
+        text protected "branch patterns, empty = all"
         int deleted
         int updated_at
     }
@@ -200,6 +210,7 @@ Data directory (`~/.pullwick`, or `$PULLWICK_HOME`):
 ```
 pullwick.db              SQLite (WAL)
 repos/<ws>/<repo>.git    served bare copies
+hooks/                   git hooks for pushes, rewritten at every start
 tunnels/<name>.json      cloudflared credentials
 tunnels/<name>.yml       cloudflared config (ingress → listen address)
 agent.log                service log
@@ -223,6 +234,8 @@ flowchart LR
   `CF-Connecting-IP` is trusted for the audit log.
 - Collaborators only ever reach the served copy, never the working repo, so unpublished branches
   and uncommitted files are not exposed.
+- `refs/peers`, `refs/rewrites` and `refs/peer-rewrites` are hidden from collaborators and refuse
+  pushes. Hiding is not erasure: someone who knows a dropped commit's full hash may still fetch it.
 - Dumb-HTTP paths (raw files under the repo directory) are refused.
 - Workspace, repo and machine names are restricted to `[a-z0-9._-]`, without `..`, before they
   are used in any path. This includes names received from peers.

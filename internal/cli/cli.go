@@ -25,6 +25,8 @@ Repos:
   pullwick create WORKSPACE/REPO     new empty repo to push to
   pullwick share WORKSPACE/REPO PATH [--branches main,release/*]
   pullwick unshare WORKSPACE/REPO
+  pullwick protect WORKSPACE/REPO [main,release/*]    branches that refuse force push and delete
+  pullwick recover WORKSPACE/REPO [COMMIT NEW-BRANCH]  list or restore force-pushed and deleted commits
   pullwick ls
 
 Access:
@@ -62,6 +64,8 @@ var commands = map[string]command{
 	"create":     cmdCreate,
 	"share":      cmdShare,
 	"unshare":    cmdUnshare,
+	"protect":    cmdProtect,
+	"recover":    cmdRecover,
 	"ls":         cmdList,
 	"token":      cmdToken,
 	"log":        cmdLog,
@@ -99,6 +103,9 @@ func Run(args []string) error {
 	if args[0] == "version" || args[0] == "--version" {
 		fmt.Println("pullwick", version())
 		return nil
+	}
+	if args[0] == "hook" {
+		return runHook(args[1:])
 	}
 	cmd, ok := commands[args[0]]
 	if !ok {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Chitresh-code/pullwick/internal/store"
+	"github.com/Chitresh-code/pullwick/internal/syncer"
 )
 
 const (
@@ -90,13 +92,34 @@ func (s *Server) serveGit(w http.ResponseWriter, r *http.Request) {
 		Path: s.gitBin,
 		Args: []string{"http-backend"},
 		Root: "/" + rt.ws + "/" + rt.name + ".git",
-		Env: []string{
-			"GIT_PROJECT_ROOT=" + s.st.MirrorPath(rt.ws, rt.name),
+		Env: append(s.gitConfig(repo, t.Peer),
+			"GIT_PROJECT_ROOT="+s.st.MirrorPath(rt.ws, rt.name),
 			"GIT_HTTP_EXPORT_ALL=1",
-			"REMOTE_USER=token-" + t.ID,
-		},
+			"REMOTE_USER=token-"+t.ID,
+		),
 	}
 	h.ServeHTTP(sw, r)
+}
+
+// gitConfig is the environment that applies the repo's branch rules to one request. The served copy itself
+// refuses every rewrite; that is lifted only for repos with a protected list, where the hooks decide instead.
+func (s *Server) gitConfig(repo store.Repo, peer bool) []string {
+	var kv [][2]string
+	for _, ref := range syncer.HiddenRefs {
+		kv = append(kv, [2]string{"receive.hideRefs", ref})
+		if !peer {
+			kv = append(kv, [2]string{"uploadpack.hideRefs", ref})
+		}
+	}
+	if repo.Protected != "" {
+		kv = append(kv, [2]string{"receive.denyNonFastForwards", "false"},
+			[2]string{"receive.denyDeletes", "false"}, [2]string{"core.hooksPath", s.hooks})
+	}
+	env := []string{"PULLWICK_BIN=" + s.self, "PULLWICK_PROTECTED=" + repo.Protected, fmt.Sprintf("GIT_CONFIG_COUNT=%d", len(kv))}
+	for i, c := range kv {
+		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, c[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, c[1]))
+	}
+	return env
 }
 
 // findRepo looks the repo up, pulling peer state once if it is unknown (shared on another machine, not yet replicated).
