@@ -36,7 +36,8 @@ flowchart LR
   and instant revocation across all devices.
 - **Selective exposure.** Publish only the branches you choose. Your working copy, other branches
   and uncommitted changes are never reachable.
-- **History protection.** Force pushes and branch deletions are rejected; diverged work is
+- **History protection.** Protected branches reject force pushes and deletions, and commits dropped
+  from other branches can be recovered; diverged work is
   preserved side by side, never overwritten.
 - **Full audit trail.** Every fetch and push is recorded with token, source IP and result.
 - **Zero infrastructure.** All state lives in a local SQLite database on each device.
@@ -160,12 +161,26 @@ Pushes from collaborators land in the published copy. Merge them into your worki
 git pull pullwick main
 ```
 
+### Branch rules
+
+`main` and the branches you share refuse force pushes and deletion. Other branches allow both.
+
+```bash
+pullwick protect acme/api main,release/*        # change the protected list
+pullwick recover acme/api                       # list dropped commits
+pullwick recover acme/api COMMIT rescued-work   # bring one back as a new branch
+```
+
+Dropped commits are kept on your devices indefinitely. If a secret was pushed, rotate it: a force
+push does not erase it.
+
 ### Command reference
 
 | Command | Description |
 |---|---|
 | `setup`, `install`, `uninstall`, `serve` | Configure the device and run the agent |
 | `create`, `share`, `unshare`, `ls` | Manage published repositories |
+| `protect`, `recover` | Set protected branches; restore force-pushed or deleted commits |
 | `token create`, `token ls`, `token revoke` | Manage access tokens |
 | `pair`, `peer add`, `peer ls`, `peer rm`, `sync` | Manage and sync your devices |
 | `log` | Show the audit log |

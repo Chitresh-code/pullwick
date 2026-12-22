@@ -108,6 +108,7 @@ func (s *Syncer) SyncRepo(ctx context.Context, r store.Repo, withPeers bool) err
 			}
 		}
 	}
+	errs = append(errs, dropDeleted(ctx, mirror))
 	err = errors.Join(errs...)
 	if withPeers {
 		s.logChange("record sync "+r.WS+"/"+r.Name, s.st.SetSyncResult(r.WS, r.Name, err))

@@ -35,15 +35,22 @@ func fromWork(ctx context.Context, mirror string, r store.Repo) error {
 }
 
 // nothingNew reports whether the served copy already has every commit on the working repo's branches
-// matching b. Git refuses that fetch as a non-fast-forward, but it only means the owner has not pulled yet.
+// matching b, or had them and a later push dropped them. Git refuses that fetch as a non-fast-forward, but it only means the owner has not pulled yet.
 func nothingNew(ctx context.Context, mirror, work, b string) bool {
 	out, err := gitx.Run(ctx, nil, "ls-remote", "--heads", work, "refs/heads/"+b)
 	if err != nil || out == "" {
 		return false
 	}
+	recs, err := listRewrites(ctx, mirror)
+	if err != nil {
+		return false
+	}
 	for _, line := range strings.Split(out, "\n") {
 		commit, ref, _ := strings.Cut(line, "\t")
-		if !gitx.IsAncestor(ctx, mirror, commit, ref) {
+		if gitx.IsAncestor(ctx, mirror, commit, ref) {
+			continue
+		}
+		if old, err := outdated(ctx, mirror, recs, strings.TrimPrefix(ref, "refs/heads/"), commit); err != nil || !old {
 			return false
 		}
 	}
@@ -51,12 +58,21 @@ func nothingNew(ctx context.Context, mirror, work, b string) bool {
 }
 
 // fromPeer fetches the peer's branches into refs/peers/<peer>/ and fast-forwards local branches.
+// Versions that a push dropped on any device are ignored, or replaced when they are ours.
 // A branch that diverged is kept beside ours as conflict/<peer>/<branch> instead of being overwritten.
 func fromPeer(ctx context.Context, mirror string, p store.Peer, r store.Repo) error {
 	url := p.URL + "/" + r.WS + "/" + r.Name + ".git"
 	ns := "refs/peers/" + p.Name + "/"
 	if _, err := gitx.Run(ctx, gitx.BasicAuthEnv(p.Token), "-C", mirror,
-		"-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime="+stallSeconds, "fetch", "--no-tags", "--prune", "--quiet", url, "+refs/heads/*:"+ns+"*"); err != nil {
+		"-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime="+stallSeconds, "fetch", "--no-tags", "--prune", "--quiet", url,
+		"+refs/heads/*:"+ns+"*", "+"+rewriteNS+"*:"+peerRewriteNS+p.Name+"/*"); err != nil {
+		return err
+	}
+	if err := importRewrites(ctx, mirror, p.Name); err != nil {
+		return err
+	}
+	recs, err := listRewrites(ctx, mirror)
+	if err != nil {
 		return err
 	}
 	out, err := gitx.Run(ctx, nil, "-C", mirror, "for-each-ref", "--format=%(refname) %(objectname)", ns)
@@ -69,6 +85,11 @@ func fromPeer(ctx context.Context, mirror string, p store.Peer, r store.Repo) er
 		if strings.HasPrefix(branch, ConflictPrefix) {
 			continue
 		}
+		if done, err := applyRewrite(ctx, mirror, recs, branch, theirs); err != nil {
+			return err
+		} else if done {
+			continue
+		}
 		diverged, err := mergeRef(ctx, mirror, p.Name, branch, theirs)
 		if err != nil {
 			return err
@@ -78,6 +99,28 @@ func fromPeer(ctx context.Context, mirror string, p store.Peer, r store.Repo) er
 		}
 	}
 	return nil
+}
+
+// applyRewrite handles a branch where one side still has a version that a push dropped. It reports false
+// when neither side does, so the normal fast-forward rules apply.
+func applyRewrite(ctx context.Context, mirror string, recs []Rewrite, branch, theirs string) (done bool, err error) {
+	head := "refs/heads/" + branch
+	ours, _ := gitx.Run(ctx, nil, "-C", mirror, "rev-parse", "--verify", "-q", head)
+	if ours == theirs {
+		return true, nil
+	}
+	if old, err := outdated(ctx, mirror, recs, branch, theirs); err != nil || old {
+		return old, err // the peer replaces its version when it syncs from us
+	}
+	if ours == "" {
+		return false, nil
+	}
+	old, err := outdated(ctx, mirror, recs, branch, ours)
+	if err != nil || !old {
+		return false, err
+	}
+	_, err = gitx.Run(ctx, nil, "-C", mirror, "update-ref", head, theirs, ours) // the record keeps ours
+	return true, err
 }
 
 // mergeRef moves our branch to theirs when that is a fast-forward. It reports diverged when it had to

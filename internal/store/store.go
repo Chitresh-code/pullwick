@@ -83,6 +83,11 @@ func Open(dir string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	// Added in 1.4. SQLite has no ADD COLUMN IF NOT EXISTS.
+	if _, err := db.Exec(`ALTER TABLE repos ADD COLUMN protected TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		db.Close()
+		return nil, err
+	}
 	if err := os.Chmod(path, 0o600); err != nil { // holds peer tokens
 		db.Close()
 		return nil, err

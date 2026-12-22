@@ -1,7 +1,9 @@
 package store
 
 import (
+	"database/sql"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -70,5 +72,30 @@ func TestSyncResult(t *testing.T) {
 	st.SetSyncResult("acme", "api", nil)
 	if at, msg := st.SyncResult("acme", "api"); at == 0 || msg != "" {
 		t.Fatalf("ok sync: got %d %q", at, msg)
+	}
+}
+
+func TestOpenUpgradesReposFrom13(t *testing.T) {
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "pullwick.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE repos (ws TEXT NOT NULL, name TEXT NOT NULL, work_path TEXT NOT NULL DEFAULT '',
+		branches TEXT NOT NULL DEFAULT '', deleted INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (ws, name));
+		INSERT INTO repos VALUES('acme','api','/w','main',0,7)`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	for range 2 { // the second open finds the column already there
+		st, err := Open(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := Repo{WS: "acme", Name: "api", WorkPath: "/w", Branches: "main", UpdatedAt: 7}
+		if r, ok := st.Repo("acme", "api"); !ok || r != want {
+			t.Errorf("after upgrade: %+v", r)
+		}
+		st.Close()
 	}
 }

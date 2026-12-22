@@ -98,7 +98,10 @@ func (s *Syncer) mergeRepos(in []store.Repo) error {
 		if ok && r.UpdatedAt <= l.UpdatedAt {
 			continue
 		}
-		// Keep our own work_path/branches; only identity, deletion and time come from the peer.
+		// Keep our own work_path/branches; the rest comes from the peer.
+		if r.Protected != "" { // versions before 1.4 do not send it
+			l.Protected = r.Protected
+		}
 		l.WS, l.Name, l.Deleted, l.UpdatedAt = r.WS, r.Name, r.Deleted, r.UpdatedAt
 		if err := s.st.PutRepo(l); err != nil {
 			return err

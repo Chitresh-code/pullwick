@@ -41,9 +41,11 @@ make check    # test + e2e: run before every commit
 
 ## Rules
 
-- **Never lose commits.** Sync is fast-forward only. A diverged branch goes to
+- **Never lose commits.** Sync is fast-forward only, except where a recorded push dropped a version
+  (`refs/rewrites/`, see `internal/syncer/rewrites.go`); the record keeps the old commits. A diverged branch goes to
   `conflict/<peer>/<branch>`, never over the top of another. Served copies keep
-  `receive.denyNonFastForwards` and `receive.denyDeletes`.
+  `receive.denyNonFastForwards` and `receive.denyDeletes` on disk; the server lifts them per request
+  only for repos with a protected list, where the `update` hook decides.
 - **Validate names at every boundary.** Any workspace, repo or machine name that reaches a path or
   URL goes through `store.ValidName`, including names received from peers.
 - **Secrets stay out of argv and URLs.** Pass tokens to git with `gitx.BasicAuthEnv`. Store only

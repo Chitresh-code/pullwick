@@ -3,6 +3,8 @@ package cli
 import (
 	"testing"
 	"time"
+
+	"github.com/Chitresh-code/pullwick/internal/store"
 )
 
 func TestParseTTL(t *testing.T) {
@@ -70,5 +72,28 @@ func TestCreate(t *testing.T) {
 	}
 	if err := Run([]string{"create", "acme/../x"}); err == nil {
 		t.Error("accepted an invalid name")
+	}
+}
+
+func TestProtect(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PULLWICK_HOME", dir)
+	for _, args := range [][]string{{"create", "acme/api"}, {"protect", "acme/api", "main, release/*"}, {"protect", "acme/api"}, {"recover", "acme/api"}} {
+		if err := Run(args); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+	}
+	for _, args := range [][]string{{"protect", "acme/none", "main"}, {"protect", "acme/api", "a b"}, {"protect", "acme/api", "main,"}, {"recover", "acme/api", "abc123", "x"}} {
+		if err := Run(args); err == nil {
+			t.Errorf("%v accepted", args)
+		}
+	}
+	st, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if r, _ := st.Repo("acme", "api"); r.Protected != "main,release/*" {
+		t.Errorf("protected = %q", r.Protected)
 	}
 }
